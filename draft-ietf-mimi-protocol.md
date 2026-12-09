@@ -1012,7 +1012,8 @@ struct {
      case full:
        GroupInfo groupInfo;
      case partial:
-       PartialGroupInfo partialGroupInfo;
+       /* a serialized PartialGroupInfo */
+       opaque partialGroupInfo<V>;
    };
 } GroupInfoOption;
 
@@ -1029,6 +1030,10 @@ struct {
  - `partial` means that a `PartialGroupInfo ` struct will be shared and
  that the Distribution Service is expected to reconstruct the GroupInfo
  as described in {{!I-D.ietf-mls-ratchet-tree-options}}.
+
+For `partial`, the `partialGroupInfo` field carries a serialized
+`PartialGroupInfo`. A receiver that does not implement `partial` MAY skip
+this field and read the fields that follow.
 
 
 For example, in the first use case described in the Protocol Overview, Alice creates a Commit
