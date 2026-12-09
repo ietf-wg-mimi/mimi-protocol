@@ -2382,6 +2382,10 @@ It can contain a list of `room_descriptions`, each of which can have a specific
 `language_tag` and `media_type` along with the `description_content`. An empty
 `media_type` implies `text/plain;charset=utf-8`.
 
+A room with a Room Metadata component excludes clients that do not support
+that component. A client cannot join a group whose GroupContext requires a
+component the client does not support ({{!I-D.ietf-mls-extensions}}).
+
 RoomMetaData is the format of the `data` field inside the ComponentData struct
 for the Room Metadata component in the `app_data_dictionary` GroupContext
 extension.
