@@ -607,9 +607,10 @@ ServerC->ClientC*: [[ Commit ]]
 MIMI servers communicate using HTTPS.  The HTTP request MUST identify the
 source and target providers for the request, in the following way:
 
-* The target provider is indicated using a Host header {{!RFC9110}}.  If the
-  provider is using a non-standard port, then the port component of the Host
-  header is ignored.
+* The target provider is indicated using a Host header {{!RFC9110}}.  The
+  source provider sends Host as {{!RFC9110}} requires, including any
+  non-default port.  The target provider is identified by the host part of
+  Host; the port is not used to identify it.
 * The source provider is indicated using a From header {{!RFC9110}}.  The
   `mailbox` production in the From header MUST use the `addr-spec` variant, and
   the `local-part` of the address MUST contain the fixed string `mimi`.  Thus,
@@ -752,9 +753,9 @@ GET /.well-known/mimi-protocol-directory
   "keyMaterial":
      "https://mimi.example.com/v1/keyMaterial/{targetUser}",
   "update": "https://mimi.example.com/v1/update/{roomId}",
-  "notify": "https://mimi.example.com/v1/notify/{roomId}",
+  "notify": "https://mimi.example.com/notify/{roomId}",
   "submitMessage":
-     "https://mimi.example.com/v1/submitMessage/{roomId}",
+     "https://mimi.example.com/api/msg/{roomId}",
   "groupInfo":
      "https://mimi.example.com/v1/groupInfo/{roomId}",
   "requestConsent":
@@ -764,11 +765,14 @@ GET /.well-known/mimi-protocol-directory
   "identifierQuery":
      "https://mimi.example.com/v1/identifierQuery/{domain}",
   "reportAbuse":
-     "https://mimi.example.com/v1/reportAbuse/{roomId}",
+     "https://mimi.example.com/v2/abuse/{roomId}",
   "proxyDownload":
      "https://mimi.example.com/v1/proxyDownload/{downloadUrl}"
 }
 ~~~
+
+A provider uses each directory URL as given. The paths shown in the
+endpoint sections below are examples.
 
 ## Fetch Key Material
 
@@ -791,7 +795,10 @@ user. When the request is being made in the context of adding the target user to
 a room, the request MUST include the room ID for which the KeyPackage is
 intended, as the target may have only granted consent for a specific room.
 
-For MLS, the request includes a non-empty list of acceptable MLS ciphersuites.
+For MLS, the request includes a non-empty list of acceptable MLS ciphersuites:
+`acceptableCiphersuites` MUST contain at least one entry. A target provider
+that receives a request with an empty list MUST respond with the user code
+`noCompatibleMaterial` and MUST NOT populate the `clients` list.
 Next there is an MLS `RequiredCapabilities` object, which contains (possibly
 empty) lists of required credential types, non-default proposal types, and
 extensions) required by the requesting provider. Next there is a
@@ -805,6 +812,11 @@ The request body has the following form.
 struct {
     opaque uri<V>;
 } IdentifierUri;
+
+/* a sequence of valid UTF8 without nulls */
+struct {
+    opaque string<V>;
+} UTF8String;
 
 struct {
     Protocol protocol;
@@ -890,6 +902,8 @@ struct {
             select (clientStatus) {
                 case success:
                     KeyPackage keyPackage;
+                case keyMaterialExhausted:
+                    struct{};
                 case nothingCompatible:
                     optional<Capabilities> clientCapabilities;
             };
@@ -1285,7 +1299,7 @@ ServerFrankingContext context;
 server_frank = HMAC_SHA256(hub_key, (franking_tag || context) )
 
 struct {
-    opaque server_frank[32];
+    uint8 server_frank[32];
     CipherSuite franking_signature_ciphersuite;
     ServerFrankingContext context;
 } FrankingIntegrityTBS;
@@ -1308,8 +1322,9 @@ The specific construction used is discussed in the Security Considerations
 in {{franking}}.
 
 The Hub fans out the encrypted message (which includes the `franking_tag`),
-the `server_frank`, the `accepted_timestamp`, the room URI, the
+the `server_frank`, the `accepted_timestamp`, the
 `franking_signature_ciphersuite` and the `franking_integrity_signature`.
+The room ID is in the `/notify/{roomId}` path.
 Note that the `sender_uri` is encrypted in the application message, so the
 sender can remain anonymous with respect to follower providers.
 
@@ -1340,7 +1355,7 @@ format of the message (including the embedded `salt`),
 that the sender's identity in its credential in its MLS LeafNode matches
 the `sender_uri` asserted in the extensions map inside the MIMI Content, and
 that the `room_uri` asserted in the extensions map inside the MIMI Content
-matches the room ID in the received message.
+matches the room ID from the `/notify/{roomId}` path.
 
 The receiver needs to store the `server_frank`,
 `franking_signature_ciphersuite`, `franking_integrity_signature`, and `context`
@@ -1682,12 +1697,6 @@ For a `requestConsent`, the `targetUri` needs to be in one of the domains of
 the receiving provider, and the `requesterUri` needs to be in one of the
 domains of the sending provider.
 
-The response to a `requestConsent` request is usually a 201 Accepted
-(indicating the `requestConsent` was received), optionally a 404 Not Found
-(indicating the `targetUri` is unknown), or a 500-class response. The
-201 response code merely indicates that the request was received. A provider
-that does not wish to reveal if a user is not found can respond with a 201
-Accepted. Likewise in response to a `cancel` which has no `request` matching the
 The response to a `requestConsent` request is usually a 202 Accepted
 (indicating the `requestConsent` was received), optionally a 404 Not Found
 (indicating the `targetUri` is unknown), or a 500-class response. The
@@ -1715,6 +1724,10 @@ struct {
   select (consentOperation) {
       case grant:
           KeyPackage clientKeyPackages<V>;
+      case cancel:
+      case request:
+      case revoke:
+          struct{};
   };
   AppDataDictionary consent_extensions;
 } ConsentEntry;
@@ -1755,10 +1768,6 @@ For `updateConsent` the `requesterUri` needs to be in one of the domains of
 the receiving provider, and the `targetUri` needs to be in one of the
 domains of the sending provider.
 
-The response to an `updateConsent` is usually a 201 Accepted (indicating
-the `updateConsent` was received), optionally a 404 Not Found (indicating the
-`requesterUri` is unknown), or a 500-class response. The response code
-merely indicates that the request was received. A provider that does not
 The response to an `updateConsent` is usually a 202 Accepted (indicating
 the `updateConsent` was received), optionally a 404 Not Found (indicating the
 `requesterUri` is unknown), or a 500-class response. The response code
@@ -1962,7 +1971,7 @@ struct {
   IdentifierUri reportingUser;
   IdentifierUri allegedAbuserUri;
   AbuseType reasonCode;
-  opaque note<V>;
+  UTF8String note;
   AbusiveMessage messages<V>;
   AppDataDictionary abuse_extensions;
 } AbuseReport;
@@ -2359,6 +2368,9 @@ user) is authorized separately according to the rules specified in
 A single commit is not valid if it contain any combination of Participant list
 updates that operate on (add, remove, or change the role of) the same user in
 the participant list more than once.
+Otherwise, a Commit MAY contain more than one ParticipantListUpdate, and MAY
+contain AppDataUpdate proposals for other components beside them, except where
+{{!I-D.ietf-mimi-room-policy}} forbids it.
 
 ## Room Metadata
 
@@ -2370,21 +2382,15 @@ It can contain a list of `room_descriptions`, each of which can have a specific
 `language_tag` and `media_type` along with the `description_content`. An empty
 `media_type` implies `text/plain;charset=utf-8`.
 
+A room with a Room Metadata component excludes clients that do not support
+that component. A client cannot join a group whose GroupContext requires a
+component the client does not support ({{!I-D.ietf-mls-extensions}}).
+
 RoomMetaData is the format of the `data` field inside the ComponentData struct
 for the Room Metadata component in the `app_data_dictionary` GroupContext
 extension.
 
 ~~~ tls-presentation
-/* a valid URI (ex: MIMI URI) */
-struct {
-  opaque uri<V>;
-} Uri;
-
-/* a sequence of valid UTF8 without nulls */
-struct {
-  opaque string<V>;
-} UTF8String;
-
 struct {
   /* an empty media_type is equivalent to text/plain;charset=utf-8 */
   opaque media_type<V>;
@@ -2393,11 +2399,11 @@ struct {
 } RichDescription;
 
 struct {
-  Uri room_uri;
+  IdentifierUri room_uri;
   UTF8String room_name;
   RichDescription room_descriptions<V>;
   /* an https URI resolving to an avatar image */
-  Uri room_avatar;
+  IdentifierUri room_avatar;
   UTF8String room_subject;
   UTF8String room_mood;
 } RoomMetaData;
@@ -2581,6 +2587,52 @@ directory document, which is `application/json`, and the response to
 - Restrictions on usage: none
 - Author: See the Authors' Addresses section of RFCXXXX
 - Change controller: Internet Engineering Task Force (iesg@ietf.org)
+
+## MLS Signature Labels {#iana-signature-labels}
+
+This document registers the following labels in the "MLS Signature Labels"
+registry ({{Section 17.6 of !RFC9420}}).
+
+### KeyMaterialRequestTBS
+
+- Label: "KeyMaterialRequestTBS"
+- Recommended: Y
+- Reference: RFCXXXX
+
+### FrankingIntegrityTBS
+
+- Label: "FrankingIntegrityTBS"
+- Recommended: Y
+- Reference: RFCXXXX
+
+### GroupInfoRequestTBS
+
+- Label: "GroupInfoRequestTBS"
+- Recommended: Y
+- Reference: RFCXXXX
+
+### GroupInfoResponseTBS
+
+- Label: "GroupInfoResponseTBS"
+- Recommended: Y
+- Reference: RFCXXXX
+
+### PseudonymousCredentialTBS
+
+- Label: "PseudonymousCredentialTBS"
+- Recommended: Y
+- Reference: RFCXXXX
+
+## MLS Public Key Encryption Labels {#iana-encryption-labels}
+
+This document registers the following label in the "MLS Public Key Encryption
+Labels" registry ({{Section 17.7 of !RFC9420}}).
+
+### GroupInfo and ratchet_tree encryption
+
+- Label: "GroupInfo and ratchet_tree encryption"
+- Recommended: Y
+- Reference: RFCXXXX
 
 
 --- back
