@@ -799,6 +799,10 @@ SignaturePublicKey and a corresponding Credential for the requester. Finally,
 the request includes a signature, using the SignaturePublicKey and covering
 KeyMaterialRequestTBS.
 
+The target provider SHOULD return only key material that satisfies
+`requiredCapabilities`, and SHOULD answer `nothingCompatible` for a client
+that has none.
+
 The request body has the following form.
 
 ~~~ tls
@@ -915,7 +919,8 @@ protocol requested, or none of the clients of the target user support the
 protocol requested.
 - `noCompatibleMaterial` indicates that none of the clients was able to
 supply key material compatible with the `requiredCapabilities` field in the
-request.
+request. A target provider MAY also use `noCompatibleMaterial`, with its
+clients listed, when none of the clients has key material left.
 - `userUnknown` indicates that the target user is not known to the target
 provider.
 - `noConsent` indicates that the requester does not have consent to fetch
