@@ -753,9 +753,9 @@ GET /.well-known/mimi-protocol-directory
   "keyMaterial":
      "https://mimi.example.com/v1/keyMaterial/{targetUser}",
   "update": "https://mimi.example.com/v1/update/{roomId}",
-  "notify": "https://mimi.example.com/v1/notify/{roomId}",
+  "notify": "https://mimi.example.com/notify/{roomId}",
   "submitMessage":
-     "https://mimi.example.com/v1/submitMessage/{roomId}",
+     "https://mimi.example.com/api/msg/{roomId}",
   "groupInfo":
      "https://mimi.example.com/v1/groupInfo/{roomId}",
   "requestConsent":
@@ -765,11 +765,14 @@ GET /.well-known/mimi-protocol-directory
   "identifierQuery":
      "https://mimi.example.com/v1/identifierQuery/{domain}",
   "reportAbuse":
-     "https://mimi.example.com/v1/reportAbuse/{roomId}",
+     "https://mimi.example.com/v2/abuse/{roomId}",
   "proxyDownload":
      "https://mimi.example.com/v1/proxyDownload/{downloadUrl}"
 }
 ~~~
+
+A provider uses each directory URL as given. The paths shown in the
+endpoint sections below are examples.
 
 ## Fetch Key Material
 
