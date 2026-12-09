@@ -1319,8 +1319,9 @@ The specific construction used is discussed in the Security Considerations
 in {{franking}}.
 
 The Hub fans out the encrypted message (which includes the `franking_tag`),
-the `server_frank`, the `accepted_timestamp`, the room URI, the
+the `server_frank`, the `accepted_timestamp`, the
 `franking_signature_ciphersuite` and the `franking_integrity_signature`.
+The room ID is in the `/notify/{roomId}` path.
 Note that the `sender_uri` is encrypted in the application message, so the
 sender can remain anonymous with respect to follower providers.
 
@@ -1351,7 +1352,7 @@ format of the message (including the embedded `salt`),
 that the sender's identity in its credential in its MLS LeafNode matches
 the `sender_uri` asserted in the extensions map inside the MIMI Content, and
 that the `room_uri` asserted in the extensions map inside the MIMI Content
-matches the room ID in the received message.
+matches the room ID from the `/notify/{roomId}` path.
 
 The receiver needs to store the `server_frank`,
 `franking_signature_ciphersuite`, `franking_integrity_signature`, and `context`
