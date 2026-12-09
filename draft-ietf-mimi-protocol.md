@@ -2384,11 +2384,6 @@ for the Room Metadata component in the `app_data_dictionary` GroupContext
 extension.
 
 ~~~ tls-presentation
-/* a valid URI (ex: MIMI URI) */
-struct {
-  opaque uri<V>;
-} Uri;
-
 struct {
   /* an empty media_type is equivalent to text/plain;charset=utf-8 */
   opaque media_type<V>;
@@ -2397,11 +2392,11 @@ struct {
 } RichDescription;
 
 struct {
-  Uri room_uri;
+  IdentifierUri room_uri;
   UTF8String room_name;
   RichDescription room_descriptions<V>;
   /* an https URI resolving to an avatar image */
-  Uri room_avatar;
+  IdentifierUri room_avatar;
   UTF8String room_subject;
   UTF8String room_mood;
 } RoomMetaData;
